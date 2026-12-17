@@ -2,6 +2,8 @@
 
 Melancholy Dolphin · v0.1.0 · Windows x64 · VST3 / Standalone
 
+**[下载 Windows x64 安装包（ZIP，17.7 MB）](https://github.com/SadBigDolphin/Amp-Tyrannotophia/releases/download/v0.1.0/Tyrannotophia-0.1.0-Windows-x64.zip)** · [查看 v0.1.0 发布说明](https://github.com/SadBigDolphin/Amp-Tyrannotophia/releases/tag/v0.1.0)
+
 为 Downtempo Deathcore 设计的高增益吉他箱头与 4×12 箱体模拟。接入吉他 DI，用 TIGHT 收紧失真前的低频，用 MASS 调整闷音的重量，再用 GRIND 和 SAG 控制失真颗粒与后级回弹。
 
 ![Tyrannotophia 主面板](docs/Tyrannotophia.png)
