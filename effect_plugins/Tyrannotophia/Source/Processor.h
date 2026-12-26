@@ -40,7 +40,7 @@ private:
     std::vector<Values> curves;
     int capacity=0, prime=0;
     float rate=48000;
-    Head standard{2}, ultra{3};
+    Head native{0}, standard{2}, ultra{3};
     Gate gates[2];
     Delay dry;
     Cabinet cabinet;

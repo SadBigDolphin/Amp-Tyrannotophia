@@ -19,6 +19,7 @@ class Panel final : public Component,private Timer
     std::unique_ptr<State::SliderAttachment> dials[Param::count];
     std::unique_ptr<State::ComboBoxAttachment> choices[Param::count];
     std::unique_ptr<State::ButtonAttachment> toggles[Param::count];
+    std::unique_ptr<ParameterAttachment> osFactor, osEnabled;
     std::unique_ptr<FileChooser> chooser;
     int page=0;
     float inMeter=0,outMeter=0;
@@ -114,7 +115,26 @@ public:
         button(prev,"<",391,17,34); button(next,">",695,17,34);
         prev.onClick=[this]{ proc.applyPreset((proc.presetIndex()+5)%6); timerCallback(); };
         next.onClick=[this]{ proc.applyPreset((proc.presetIndex()+1)%6); timerCallback(); };
-        menu(quality,273,17,79);
+        auto& os=menus[quality];
+        addAndMakeVisible(os);
+        os.setName(defs[quality].name);
+        os.setComponentID("oversampling");
+        os.setBounds(273,17,79,32);
+        os.addItemList({"Off","4x","8x"},1);
+        auto* factor=proc.state.getParameter(defs[quality].id);
+        auto* enabled=proc.state.getParameter(defs[oversamplingEnabled].id);
+        auto sync=[this,factor,enabled](float) {
+            menus[quality].setSelectedItemIndex(enabled->getValue()>.5f ? 1+roundToInt(factor->getValue()) : 0,
+                                                dontSendNotification);
+        };
+        osFactor=std::make_unique<ParameterAttachment>(*factor,sync);
+        osEnabled=std::make_unique<ParameterAttachment>(*enabled,sync);
+        osEnabled->sendInitialUpdate();
+        os.onChange=[this] {
+            const int i=menus[quality].getSelectedItemIndex();
+            if (i>0) osFactor->setValueAsCompleteGesture(float(i-1));
+            osEnabled->setValueAsCompleteGesture(i>0 ? 1.f : 0.f);
+        };
         toggle(bypass,"POWER",768,17,88);
         int cx=80;
         for(auto i:{gain,bass,mid,treble,mass,grind,sag,presence,master})

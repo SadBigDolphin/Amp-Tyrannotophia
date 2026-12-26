@@ -87,6 +87,7 @@ void Processor::prepareToPlay(double sr,int n)
     curves.resize((size_t)capacity);
     const int normal=standard.prepare(rate,capacity), high=ultra.prepare(rate,capacity);
     const int latency=std::max(normal,high);
+    native.pad(latency-native.prepare(rate,capacity));
     standard.pad(latency-normal);
     ultra.pad(latency-high);
     dry.prepare(latency);
@@ -101,7 +102,7 @@ void Processor::reset()
     if (!capacity) return;
     for (auto& g:gates) g={};
     prime=0;
-    dry.reset(); standard.reset(); ultra.reset(); cabinet.reset();
+    dry.reset(); native.reset(); standard.reset(); ultra.reset(); cabinet.reset();
     const auto v=targets();
     for (int i=0;i<Param::count;++i) ramps[i].setCurrentAndTargetValue(v[i]);
     inputPeak=outputPeak=gateLevel=0.f;
@@ -116,7 +117,22 @@ void Processor::render(AudioBuffer<float>& audio,bool forceDry)
     auto v=targets();
     if (forceDry) v[bypass]=1;
     // Prime the inactive FIR and dynamics before an aligned crossfade.
-    if (ramps[quality].getTargetValue()!=v[quality] && !ramps[quality].isSmoothing())
+    auto& enabled=ramps[oversamplingEnabled];
+    // While fading to Off, keep the outgoing ratio. When starting from Off
+    // prime only the requested path, never an inactive path's old history.
+    if (enabled.getCurrentValue()==0 && !enabled.isSmoothing())
+        ramps[quality].setCurrentAndTargetValue(v[quality]);
+    else if (!v[oversamplingEnabled])
+        v[quality]=ramps[quality].getTargetValue();
+    const bool changingRate=enabled.getTargetValue()!=v[oversamplingEnabled];
+    const bool changingRatio=ramps[quality].getTargetValue()!=v[quality];
+    if (changingRate && !enabled.isSmoothing() && !v[oversamplingEnabled])
+    {
+        native.reset();
+        prime=2*getLatencySamples()+(int)(rate*.008f);
+    }
+    if (v[oversamplingEnabled] && (changingRatio || (changingRate && !enabled.isSmoothing()))
+        && !ramps[quality].isSmoothing())
     {
         (v[quality]>0 ? ultra : standard).reset();
         prime=2*getLatencySamples()+(int)(rate*.008f);
@@ -130,14 +146,17 @@ void Processor::processChunk(Block audio)
 {
     const auto n=audio.getNumSamples(), nc=audio.getNumChannels();
     auto block=Block(signal).getSubsetChannelBlock(0,nc).getSubBlock(0,n);
-    const bool normal=ramps[quality].getCurrentValue()<1 || ramps[quality].isSmoothing();
-    const bool high=ramps[quality].getCurrentValue()>0 || ramps[quality].isSmoothing();
+    const auto& enabled=ramps[oversamplingEnabled];
+    const bool off=enabled.getCurrentValue()<1 || enabled.isSmoothing();
+    const bool on=enabled.getCurrentValue()>0 || enabled.isSmoothing();
+    const bool normal=on && (ramps[quality].getCurrentValue()<1 || ramps[quality].isSmoothing());
+    const bool high=on && (ramps[quality].getCurrentValue()>0 || ramps[quality].isSmoothing());
     float inMax=0,outMax=0,gateMax=0;
     for (size_t i=0;i<n;++i)
     {
         auto& v=curves[i];
         for (int j=0;j<Param::count;++j)
-            v[j]=j==quality && prime>0 ? ramps[j].getCurrentValue() : ramps[j].getNextValue();
+            v[j]=(j==quality || j==oversamplingEnabled) && prime>0 ? ramps[j].getCurrentValue() : ramps[j].getNextValue();
         if (prime>0) --prime;
         for (size_t c=0;c<nc;++c)
         {
@@ -151,6 +170,7 @@ void Processor::processChunk(Block audio)
             gateMax=std::max(gateMax,env);
         }
     }
+    if (off) native.run(block,curves.data());
     if (normal) standard.run(block,curves.data());
     if (high) ultra.run(block,curves.data());
     dry.run(audio);
@@ -159,7 +179,9 @@ void Processor::processChunk(Block audio)
         {
             const float lo=normal ? standard.result.getSample((int)c,(int)i) : 0;
             const float hi=high ? ultra.result.getSample((int)c,(int)i) : 0;
-            block.getChannelPointer(c)[i]=mix(lo,hi,curves[i][quality])*envelope.getSample((int)c,(int)i);
+            float wet=mix(lo,hi,curves[i][quality]);
+            if (off) wet=mix(native.result.getSample((int)c,(int)i),wet,curves[i][oversamplingEnabled]);
+            block.getChannelPointer(c)[i]=wet*envelope.getSample((int)c,(int)i);
         }
     cabinet.run(block,curves.data());
     for (size_t c=0;c<nc;++c)
@@ -229,6 +251,8 @@ void Processor::setStateInformation(const void* data,int size)
     auto encoded=tree["ir"].toString();
     if (!encoded.isEmpty() && (!wav.fromBase64Encoding(encoded) || !decode(wav,ir))) return;
     const ScopedLock guard(irLock);
+    if (!tree.getChildWithProperty("id",defs[oversamplingEnabled].id).isValid())
+        tree.appendChild(ValueTree("PARAM",{{"id",defs[oversamplingEnabled].id},{"value",1.f}}),nullptr);
     state.replaceState(tree);
     cabinet.mailbox.publish(std::move(ir));
 }

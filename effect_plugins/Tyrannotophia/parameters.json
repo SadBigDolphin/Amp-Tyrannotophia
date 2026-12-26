@@ -40,6 +40,7 @@
     {"id":"lowCut","name":"Low Cut","type":"float","min":20,"max":220,"step":1,"skew":0.55,"unit":"Hz","default":55},
     {"id":"highCut","name":"High Cut","type":"float","min":3000,"max":20000,"step":10,"skew":0.7,"unit":"Hz","default":9500},
     {"id":"quality","name":"Oversampling","type":"choice","choices":["4x","8x"],"default":0},
-    {"id":"bypass","name":"Bypass","type":"bool","default":0}
+    {"id":"bypass","name":"Bypass","type":"bool","default":0},
+    {"id":"oversamplingEnabled","name":"Oversampling Enabled","type":"bool","default":false,"description":"Off runs the amp at host rate. On uses the selected 4x or 8x factor."}
   ]
 }

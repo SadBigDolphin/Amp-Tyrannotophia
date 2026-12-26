@@ -62,6 +62,12 @@ static void preview(Processor& p,File out)
         check(PNGImageFormat().writeImageToStream(ui->createComponentSnapshot(ui->getLocalBounds()),stream),"PNG");
     };
     snapshot("Tyrannotophia");
+    auto* os=dynamic_cast<ComboBox*>(panel->findChildWithID("oversampling"));
+    check(os && os->getText()=="Off", "Oversampling starts off");
+    os->setSelectedItemIndex(2,sendNotificationSync);
+    check(p.state.getParameter("quality")->getValue()==1 && p.state.getParameter("oversamplingEnabled")->getValue()==1,"8x");
+    os->setSelectedItemIndex(0,sendNotificationSync);
+    check(p.state.getParameter("quality")->getValue()==1 && p.state.getParameter("oversamplingEnabled")->getValue()==0,"Off retains ratio");
     for(String title:{"CABINET","POST EQ"})
     {
         bool found=false;
@@ -161,6 +167,7 @@ static void automation()
         for(auto* p:{&a,&b})
         {
             set(*p,"quality",(float)(step%2));
+            set(*p,"oversamplingEnabled",step%3 ? 1.f : 0.f);
             set(*p,"gain",9.f-step);
             set(*p,"grind",step+1.f);
             set(*p,"mass",2.f+step);

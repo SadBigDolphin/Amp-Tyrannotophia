@@ -8,7 +8,7 @@ enum Param
     input, output, gain, bass, mid, treble, mass, grind, presence, master, sag, gate,
     threshold, attack, hold, release, mode, boost, drive, tight, level, amp, cab, source,
     speaker, micA, micB, blend, posA, posB, distA, distB, eq, lowCut, highCut, quality,
-    bypass, count
+    bypass, oversamplingEnabled, count
 };
 struct Definition
 {
@@ -56,6 +56,7 @@ inline constexpr Definition defs[] {
     {"highCut", "High Cut", 9500, 3000, 20000, 10, 0.7, "Hz"},
     {"quality", "Oversampling", 0, 0, 1, 1, 1, "", "4x|8x"},
     {"bypass", "Bypass", 0, 0, 1, 1, 1, "", ""},
+    {"oversamplingEnabled", "Oversampling Enabled", 0, 0, 1, 1, 1, "", ""},
 };
 static_assert(std::size(defs) == Param::count);
 using Values = std::array<float, Param::count>;
